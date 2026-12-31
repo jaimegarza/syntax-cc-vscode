@@ -1,5 +1,5 @@
 import { TextDocument, Diagnostic, Range, DiagnosticSeverity, DiagnosticRelatedInformation, Location } from 'vscode';
-import { YACCDocument } from '../parser/yaccParser';
+import { YACCDocument } from '../parser/syParser';
 import { ProblemType } from '../common';
 
 export function doYACCValidation(document: TextDocument, yaccDocument: YACCDocument): Diagnostic[] {

@@ -1,19 +1,15 @@
-import { TextDocument, Position, Range, WorkspaceEdit, TextEdit } from 'vscode';
-import { YACCDocument, ISymbol } from '../parser/yaccParser';
+import { TextDocument, Position, Range, WorkspaceEdit } from 'vscode';
+import { YACCDocument } from '../parser/syParser';
+import { symbolAt } from './sySymbols';
 
-export function doYACCRename(document: TextDocument, position: Position, newName: string, yaccDocument: YACCDocument): WorkspaceEdit | null {
-    const offset = document.offsetAt(position);
-    const node = yaccDocument.getEmbeddedNode(offset);
-    if (node) {
-        return null;
-    }
-
-    const word = document.getText(document.getWordRangeAtPosition(position));
-    var symbol: ISymbol | undefined = yaccDocument.types[word] || yaccDocument.symbols[word] || yaccDocument.tokens[word] || yaccDocument.aliases[`"${word}"`];
+export function doYACCRename(document: TextDocument, position: Position, newName: string, doc: YACCDocument): WorkspaceEdit | null {
+    const sym = symbolAt(document, position, doc);
+    if (!sym || !/^[A-Za-z_][\w-]*$/.test(newName)) { return null; }
+    if (sym.name.startsWith("'") || sym.name.startsWith('"')) { return null; }
     const edits = new WorkspaceEdit();
-    if (symbol && symbol.name.startsWith('"')) newName = `"${newName}"`
-    symbol?.references.forEach(reference => {
-        edits.replace(document.uri, new Range(document.positionAt(reference[0]), document.positionAt(reference[1])), newName);
-    })
+    for (const r of sym.references) {
+        edits.replace(document.uri,
+            new Range(document.positionAt(r[0]), document.positionAt(r[1])), newName);
+    }
     return edits;
 }

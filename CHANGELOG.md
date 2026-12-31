@@ -1,5 +1,22 @@
 # Change Log
 
+## 0.2.0 — symbol support (Step 3)
+
+- New tolerant `.sy` parser (`syParser.ts`) replacing yash's yacc
+  scanner/parser: token/precedence entries with types, numbers, display
+  names, lexer modes, regex tokens and lexer code; %type/%symbol,
+  %declare, %struct/%union/%class/%stack fields as types; %start,
+  %error, %name, %group, %lexer; productions with %prec and
+  `= action;` / `{ action }`; $Name/$Name[n] references in code.
+  Pascal BEGIN/END and %-terminated embedded code handled.
+- Completion: directives, defined symbols/tokens in productions and
+  %start/%name/%group/%prec lines, types inside <...>, $Name in actions.
+- Hover, go-to-definition, type definition, references, rename
+  (including $Name occurrences), semantic tokens — all enabled.
+- Validation on by default, safe on .sy shapes; zero problems on all
+  Syntax repo test grammars and syntax.sy itself.
+- Parser tests: `npm test`.
+
 ## 0.1.0 — syntax-cc fork
 
 - Renamed yash fork to Syntax-CC Grammar Support for `.sy` grammars; lex/flex half removed.

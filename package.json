@@ -1,8 +1,8 @@
 {
     "name": "syntax-cc",
     "displayName": "Syntax-CC Grammar Support",
-    "description": "Syntax coloring, snippets and directive completion for Syntax / syntax-cc (.sy) grammars, with embedded Rust.",
-    "version": "0.1.0",
+    "description": "Syntax coloring, snippets, symbol completion, hover, definition, references, rename and validation for Syntax / syntax-cc (.sy) grammars, with embedded Rust.",
+    "version": "0.2.0",
     "engines": {
         "vscode": "^1.85.0"
     },
@@ -67,13 +67,8 @@
             "properties": {
                 "syntax-cc.validation.enabled": {
                     "type": "boolean",
-                    "default": false,
-                    "markdownDescription": "Enable yash-derived validation diagnostics. Off by default: the parser is not yet adapted to .sy shapes (literal terminals, regex tokens, %lexer code) and would false-positive. Step 3 work."
-                },
-                "syntax-cc.experimental.enabled": {
-                    "type": "boolean",
-                    "default": false,
-                    "markdownDescription": "Enable yash-derived hover/definition/references/rename/semantic tokens. Off by default pending Step 3 parser adaptation to .sy."
+                    "default": true,
+                    "markdownDescription": "Enable validation diagnostics (duplicate token, unknown production symbol, unknown <type>). Safe on .sy shapes: literal terminals, regex tokens, %error/%name/%lexer and token lexer code do not false-positive."
                 }
             }
         }
@@ -82,7 +77,8 @@
         "vscode:prepublish": "npm run compile",
         "compile": "tsc -p ./",
         "watch": "tsc -watch -p ./",
-        "package": "vsce package"
+        "package": "vsce package",
+        "test": "npm run compile && node --test test/parser.test.js"
     },
     "devDependencies": {
         "@types/node": "^20.0.0",

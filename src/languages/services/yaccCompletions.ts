@@ -1,86 +1,79 @@
 import { TextDocument, CompletionList, CompletionItem, CompletionItemKind, Position } from 'vscode';
-import { YACCDocument, NodeType, predefined } from '../parser/yaccParser';
-import { createScanner } from '../parser/yaccScanner';
-import { TokenType } from '../yaccLanguageTypes';
+import { YACCDocument, ISymbol, predefined } from '../parser/syParser';
 
 const keywords = ['token', 'term', 'left', 'right', 'nonassoc', 'binary', 'prec', 'start',
     'type', 'symbol', 'declare', 'union', 'stack', 'class', 'struct', 'name', 'error', 'lexer', 'group'];
 
-export function doYACCComplete(document: TextDocument, position: Position, yaccDocument: YACCDocument): CompletionItem[] | CompletionList {
+function item(sym: ISymbol): CompletionItem {
+    const c = new CompletionItem(sym.name);
+    c.detail = sym.detail;
+    c.kind = sym.kind === 'token' ? CompletionItemKind.Field
+        : sym.kind === 'type' ? CompletionItemKind.TypeParameter
+        : sym.kind === 'group' ? CompletionItemKind.Module
+        : CompletionItemKind.Class;
+    if (sym.displayName) { c.documentation = `display name: "${sym.displayName}"`; }
+    return c;
+}
+
+export function doYACCComplete(document: TextDocument, position: Position, doc: YACCDocument): CompletionItem[] | CompletionList {
     const offset = document.offsetAt(position);
     const text = document.getText();
-    const embedded = yaccDocument.getEmbeddedNode(offset);
-    if (embedded !== undefined) {
+    const lineStart = text.lastIndexOf('\n', offset - 1) + 1;
+    const prefix = text.substring(lineStart, offset);
+
+    // Directive keyword after '%' at line start (declarations section).
+    if (/^\s*%[\w<>]*$/.test(prefix) && offset < doc.rulesRange[0]) {
+        return keywords.map(k => {
+            const c = new CompletionItem(k);
+            c.detail = 'Syntax directive';
+            c.kind = CompletionItemKind.Keyword;
+            return c;
+        });
+    }
+
+    // $Name inside an action / lexer code.
+    if (/\$[\w]*$/.test(prefix)) {
+        const result: CompletionItem[] = [];
+        for (const sym of [...Object.values(doc.symbols), ...Object.values(doc.tokens)]) {
+            if (/^[A-Za-z_]/.test(sym.name)) { result.push(item(sym)); }
+        }
+        for (const special of ['$$', '$+', '$t', '$r']) {
+            const c = new CompletionItem(special);
+            c.detail = 'predefined';
+            c.kind = CompletionItemKind.Variable;
+            c.insertText = special.slice(1);
+            result.push(c);
+        }
+        return result;
+    }
+
+    // Inside <type> on a declaration line.
+    if (/%(token|term|left|right|binary|nonassoc|type|symbol|declare)\s*<[^>]*$/.test(prefix)) {
+        return Object.values(doc.types).map(item);
+    }
+
+    if (doc.getEmbeddedNode(offset) !== undefined) {
         return [];
     }
 
-    const scanner = createScanner(text, offset - 1);
-    if (scanner.scan() === TokenType.Percent) {
-        if (position.character === 1 && offset < yaccDocument.rulesRange[0])
-            return keywords.map((keyword) => {
-                const completion = new CompletionItem(keyword);
-                completion.detail = "keyword";
-                completion.kind = CompletionItemKind.Constructor;
-                return completion;
-            });
-        return [];
+    const inRules = offset >= doc.rulesRange[0] && offset <= doc.rulesRange[1];
+    const directiveLine = /^\s*%(start|name|group|error|prec)\b/.test(prefix) || /%prec\s+[\w']*$/.test(prefix);
+    if (inRules || directiveLine) {
+        const result: CompletionItem[] = [];
+        for (const sym of Object.values(doc.symbols)) { result.push(item(sym)); }
+        for (const sym of Object.values(doc.tokens)) { result.push(item(sym)); }
+        for (const name of Object.keys(predefined)) {
+            const c = new CompletionItem(name);
+            c.detail = predefined[name];
+            c.kind = CompletionItemKind.Keyword;
+            result.push(c);
+        }
+        return result;
     }
 
-    const word = document.getText(document.getWordRangeAtPosition(position)).toUpperCase();
-    // this is used to match the completion items before we feed them out
-    // if we return an empty list, VSCode will fall back to the default 'abc' completions, which is what we want
-
-    const node = yaccDocument.getNodeByOffset(offset);
-    if (node === undefined) {
-        return [];
+    if (/^\s*%(type|symbol)\b/.test(prefix)) {
+        return Object.values(doc.symbols).map(item);
     }
 
-    var completion: CompletionItem;
-    const result: CompletionItem[] = [];
-    switch (node.nodeType) {
-        case NodeType.Token:
-        case NodeType.Type:
-            if (node.typeOffset && offset > node.typeOffset) {
-                if (!node.typeEnd || offset <= node.typeEnd) {
-                    Object.keys(yaccDocument.types).filter(t=>t.toUpperCase().startsWith(word)).forEach((type) => {
-                        completion = new CompletionItem(type)
-                        completion.detail = "type"
-                        completion.kind = CompletionItemKind.TypeParameter;
-                        result.push(completion);
-                    })
-                    break;
-                }
-            }
-            if (node.nodeType === NodeType.Type)
-                Object.keys(yaccDocument.symbols).filter(t=>t.toUpperCase().startsWith(word)).forEach((symbol) => {
-                    completion = new CompletionItem(symbol)
-                    completion.detail = "user defined non-terminal";
-                    completion.kind = CompletionItemKind.Class;
-                    result.push(completion);
-                });
-            break;
-        case NodeType.Rule:
-            Object.keys(yaccDocument.symbols).filter(t=>t.toUpperCase().startsWith(word)).forEach((symbol) => {
-                completion = new CompletionItem(symbol)
-                completion.detail = "user defined non-terminal";
-                completion.kind = CompletionItemKind.Class;
-                result.push(completion);
-            });
-            Object.keys(yaccDocument.tokens).filter(t=>t.toUpperCase().startsWith(word)).forEach((token) => {
-                completion = new CompletionItem(token)
-                completion.detail = "user defined token";
-                completion.kind = CompletionItemKind.Field;
-                result.push(completion);
-            });
-            Object.keys(predefined).filter(t=>t.toUpperCase().startsWith(word)).forEach(key => {
-                completion = new CompletionItem(key)
-                completion.detail = "predefined symbol";
-                completion.kind = CompletionItemKind.Method;
-                result.push(completion);
-            });
-            break;
-        default:
-            break;
-    }
-    return result;
+    return [];
 }

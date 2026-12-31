@@ -4,7 +4,7 @@ import { LanguageMode } from './languageModes';
 import { TextDocument, CompletionList, CompletionItem, Position, Hover, Definition, Location, WorkspaceEdit, Diagnostic } from 'vscode';
 import { SemanticTokenData } from '../languages/semanticTokens';
 import { CreateDocumentCache } from '../documentCache';
-import { YACCDocument } from '../languages/parser/yaccParser';
+import { YACCDocument } from '../languages/parser/syParser';
 
 export function getYACCMode(yaccLanguageService: YACCLanguageService): LanguageMode {
     const cache = CreateDocumentCache<YACCDocument>(10, 60, document => yaccLanguageService.parseYACCDocument(document));

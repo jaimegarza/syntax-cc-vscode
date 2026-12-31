@@ -9,7 +9,6 @@ const languageModes = getLanguageModes({ 'syntax-cc': true })
 const semanticProvider = newSemanticTokenProvider(languageModes)
 
 const selector: vscode.DocumentSelector = [{ scheme: 'file', language: 'syntax-cc' }]
-const experimental = () => vscode.workspace.getConfiguration('syntax-cc').get<boolean>('experimental.enabled', false);
 const validationEnabled = () => vscode.workspace.getConfiguration('syntax-cc').get<boolean>('validation.enabled', false);
 const diagnostics = vscode.languages.createDiagnosticCollection();
 
@@ -29,9 +28,9 @@ export function activate(context: vscode.ExtensionContext) {
 				return doComplete(document, position);
 			}, null, `Error while computing completion for ${document.uri.toString()}`, token);
 		}
-	}, '%', '<', '{'));
+	}, '%', '<', '$'));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
+	context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
 		async provideHover(document, position, token): Promise<vscode.Hover | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -43,7 +42,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerTypeDefinitionProvider(selector, {
+	context.subscriptions.push(vscode.languages.registerTypeDefinitionProvider(selector, {
 		async provideTypeDefinition(document, position, token): Promise<vscode.Location | vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -55,7 +54,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerDefinitionProvider(selector, {
+	context.subscriptions.push(vscode.languages.registerDefinitionProvider(selector, {
 		async provideDefinition(document, position, token): Promise<vscode.Location | vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -67,7 +66,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerRenameProvider(selector, {
+	context.subscriptions.push(vscode.languages.registerRenameProvider(selector, {
 		async provideRenameEdits(document, position, newName, token): Promise<vscode.WorkspaceEdit | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -79,7 +78,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerReferenceProvider(selector, {
+	context.subscriptions.push(vscode.languages.registerReferenceProvider(selector, {
 		async provideReferences(document, position, context, token): Promise<vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -91,7 +90,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	if (experimental()) context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider('syntax-cc', {
+	context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider('syntax-cc', {
 		async provideDocumentSemanticTokens(document, token): Promise<vscode.SemanticTokens | null> {
 			return runSafe(() => {
 				return semanticProvider.getSemanticTokens(document);

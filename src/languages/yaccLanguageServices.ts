@@ -1,7 +1,5 @@
-import { createScanner } from './parser/yaccScanner';
-import { parse, YACCDocument } from './parser/yaccParser';
-import { Scanner } from './yaccLanguageTypes';
-import { TextDocument, Position, Diagnostic, WorkspaceEdit, Hover, CompletionList, CompletionItem, Range, Definition, Location } from 'vscode';
+import { parse, YACCDocument } from './parser/syParser';
+import { TextDocument, Position, Diagnostic, WorkspaceEdit, Hover, CompletionList, CompletionItem, Definition, Location } from 'vscode';
 import { doYACCComplete } from './services/yaccCompletions';
 import { doYACCHover } from './services/yaccHover';
 import { SemanticTokenData } from './semanticTokens';
@@ -12,7 +10,6 @@ import { doYACCValidation } from './services/yaccValidation';
 import { doYACCFindTypeDefinition } from './services/yaccTypeDefinition';
 
 export interface LanguageService {
-    createScanner(input: string, initialOffset?: number): Scanner;
     parseYACCDocument(document: TextDocument): YACCDocument;
     doComplete(document: TextDocument, position: Position, yaccDocument: YACCDocument): CompletionItem[] | CompletionList;
     doValidation: (document: TextDocument, yaccDocument: YACCDocument) => Diagnostic[];
@@ -26,7 +23,6 @@ export interface LanguageService {
 
 export function getLanguageService(): LanguageService {
     return {
-        createScanner,
         parseYACCDocument: document => parse(document.getText()),
         doComplete: (document, position, yaccDocument) => doYACCComplete(document, position, yaccDocument),
         doValidation: (document, yaccDocument) => doYACCValidation(document, yaccDocument),
