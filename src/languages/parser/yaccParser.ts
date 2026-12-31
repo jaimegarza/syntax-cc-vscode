@@ -532,7 +532,7 @@ export function parse(text: string): YACCDocument {
                 const element = node.actions![i];
                 if (element.indexOf('$$') !== -1) {
                     const symbol = document.symbols[node.name!];
-                    const config = workspace.getConfiguration('yash');
+                    const config = workspace.getConfiguration('syntax-cc');
                     const yyType = config.get('YYTYPE', '');
                     if (!symbol.type && yyType === '') {
                         addProblem('Semantic value used inside actions but has not declared the type.',

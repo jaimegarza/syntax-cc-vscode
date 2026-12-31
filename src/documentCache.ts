@@ -17,7 +17,7 @@ export function CreateDocumentCache<T>(maxEntries: number, cleanupIntervalTimeIn
     let languageModels: { [uri: string]: { version: number, languageId: string, cTime: number, languageModel: T } } = {};
     let nModels = 0;
 
-    let cleanupInterval: NodeJS.Timer | undefined = undefined;
+    let cleanupInterval: ReturnType<typeof setTimeout> | undefined = undefined;
     if (cleanupIntervalTimeInSec > 0) {
         cleanupInterval = setInterval(() => {
             const cutoffTime = Date.now() - cleanupIntervalTimeInSec * 1000;

@@ -1,61 +1,41 @@
-# Yet Another Syntax Highlighter
+# Syntax-CC Grammar Support
 
-This is yet another syntax highlighter for lex/yacc and flex/bison.
+VS Code support for **Syntax / syntax-cc** grammars (`.sy` files):
+syntax coloring with embedded Rust, snippets, and `%`-directive completion.
 
-## Features
+Covered constructs include the full Syntax directive set
+(`%token %term %left %right %nonassoc %binary %prec %start %type %symbol
+%declare %union %stack %class %struct %name %error %lexer %group`),
+`%{ %}` prologues, `{ }` and `= action;` embedded Rust, `$` references
+(`$$`, `$n`, `$TOKEN`, `$TOKEN[1]`, `$+`, `$<>$`, `$<type>$`),
+literal terminals (`'+'`), display/error-message names
+(`%name Expr : "an expression";`, `%token MARK : "'%%'"`),
+error-recovery tokens (`%error ';'`), regex tokens
+(`%token IDENT /_?[A-Za-z][A-Za-z0-9-]*/ { return $t; }`),
+and hand-written lexers (`%lexer = { ... }`, token lexer code).
 
-This extension provides full syntax highlight for these languages and also for the embedded language C/C++.
+## Settings
 
-This extension also supports some basic language features such as:
-- Code diagnostic 
-- Auto-completion
-- Go to Definition
-- Go to Type Definition
-- Find references
-- Rename Symbol
-- Hover 
+- `syntax-cc.validation.enabled` (default `false`) — yash-derived
+  diagnostics, off until the parser is adapted to `.sy` shapes (Step 3).
+- `syntax-cc.experimental.enabled` (default `false`) — hover, definition,
+  references, rename, semantic tokens, likewise pending Step 3.
 
-## Preview
+## Development
 
-### Completion for lex
-![](images/lex_define.gif)
-  
-### Completion for yacc
-![](images/yacc_symbol.gif)
-
-### Diagnostic
-
-![](images/redefinition.png)
-
-### More examples
-
-You can find more previews here [previews](images/README.md).
-
-## Notice
-
-Since 1.43.0 VSCode enabled a new feature called Semantic Highlighting, this extension supports it. 
-
-By default, only the built-in themes has semantic highlighting enabled, so if you are using a 3rd party theme that doesn't support the semantic coloring yet, you have to add these lines to your `settings.json` file to have the feature enabled. 
-```json
-"editor.tokenColorCustomizations": {
-	"[name of the theme]": {
-		"semanticHighlighting": true
-	}
-}
+```bash
+npm install
+npm run compile
 ```
-For extra information see https://github.com/microsoft/vscode/wiki/Semantic-Highlighting-Overview.
+Then press F5 (Extension Development Host) and open a file from
+`test-fixtures/` (`syntax-cc.sy`, `expression.sy`,
+`error-regex-lexer.sy`).
 
-Here is the comparison with and without semantic highlighting. 
+Publishing needs a Marketplace publisher id; `publisher` in
+package.json is a placeholder (`jaimegarza`).
 
-On left enabled, on right disabled
+## Credits
 
-![](images/semantic_comparison.png)
-
-## Requirements
-
-VSCode ^1.44
-
-## Contributors
-
-- [@babyraging](https://github.com/babyraging) - creator
-- [@sceriffo](https://github.com/Sceriffo) - creator 
+Forked from [yash](https://github.com/babyraging/yash) by daohong and
+emilio, MIT licensed — see LICENSE. The lex/flex half was removed;
+the yacc parser/services remain as the base for Step 3 symbol support.

@@ -1,4 +1,13 @@
-# What's New?
+# Change Log
+
+## 0.1.0 — syntax-cc fork
+
+- Renamed yash fork to Syntax-CC Grammar Support for `.sy` grammars; lex/flex half removed.
+- Toolchain: VS Code ^1.85, TypeScript 5, tslint removed.
+- TextMate grammar for Syntax directives, embedded Rust, $ references, literal terminals, %error/%name error naming, regex tokens, %lexer blocks.
+- Snippets; directive completion with Syntax keyword list.
+- Validation and hover/definition/rename/references/semantic tokens gated off by default pending parser adaptation (Step 3).
+
 
 ## UnReleased
 

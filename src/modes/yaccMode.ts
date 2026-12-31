@@ -10,7 +10,7 @@ export function getYACCMode(yaccLanguageService: YACCLanguageService): LanguageM
     const cache = CreateDocumentCache<YACCDocument>(10, 60, document => yaccLanguageService.parseYACCDocument(document));
     return {
         getId() {
-            return 'yacc';
+            return 'syntax-cc';
         },
         doValidation(document: TextDocument, force?:boolean): Diagnostic[] {
             if (force) {

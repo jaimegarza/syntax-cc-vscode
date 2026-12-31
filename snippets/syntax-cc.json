@@ -1,0 +1,80 @@
+{
+    "Token with lexer code": {
+        "prefix": "token",
+        "description": "%token with display name and lexer code",
+        "body": [
+            "%token ${1:NAME} : \"${2:display name}\" = {",
+            "    $0",
+            "};"
+        ]
+    },
+    "Regex token": {
+        "prefix": "retoken",
+        "description": "%token defined by regular expression",
+        "body": [
+            "%token ${1:NAME} /${2:regex}/ {",
+            "    $0",
+            "    return \\$t;",
+            "}"
+        ]
+    },
+    "Error token": {
+        "prefix": "error",
+        "description": "%error recovery token",
+        "body": [
+            "%error ${1:';'};"
+        ]
+    },
+    "Error-message name": {
+        "prefix": "name",
+        "description": "%name human-readable name for error messages",
+        "body": [
+            "%name ${1:Symbol} : \"${2:human readable name}\";"
+        ]
+    },
+    "Struct": {
+        "prefix": "struct",
+        "description": "%struct stack element",
+        "body": [
+            "%struct {",
+            "    pub ${1:field}: ${2:String},",
+            "}"
+        ]
+    },
+    "Lexer block": {
+        "prefix": "lexer",
+        "description": "%lexer hand-written lexer",
+        "body": [
+            "%lexer = {",
+            "    $0",
+            "}"
+        ]
+    },
+    "Production": {
+        "prefix": "rule",
+        "description": "Production with action",
+        "body": [
+            "${1:Rule} : ${2:Symbol} = {",
+            "        $0",
+            "    }",
+            "    ;"
+        ]
+    },
+    "Group": {
+        "prefix": "group",
+        "description": "%group of tokens",
+        "body": [
+            "%group ${1:name} : '${2:group name}'",
+            "    ${3:TOK_A}, ${4:TOK_B};"
+        ]
+    },
+    "Prologue": {
+        "prefix": "prologue",
+        "description": "%{ %} prologue",
+        "body": [
+            "%{",
+            "$0",
+            "%}"
+        ]
+    }
+}

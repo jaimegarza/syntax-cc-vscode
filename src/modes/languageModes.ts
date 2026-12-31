@@ -1,5 +1,4 @@
 import { getLanguageService as getYACCLanguageService } from '../languages/yaccLanguageServices';
-import { getLanguageService as getLEXLanguageService } from '../languages/lexLanguageService';
 import { SemanticTokenData } from '../languages/semanticTokens';
 
 import {
@@ -21,7 +20,6 @@ import {
 
 import { DocumentCache } from '../documentCache';
 import { getYACCMode } from './yaccMode';
-import { getLEXMode } from './lexMode';
 
 export interface LanguageMode {
     getId(): string;
@@ -59,17 +57,12 @@ export interface LanguageModes {
 
 export function getLanguageModes(supportedLanguages: { [languageId: string]: boolean; }): LanguageModes {
     const yaccLanguageService = getYACCLanguageService();
-    const lexLanguageService = getLEXLanguageService();
 
     let modelCaches: DocumentCache<any>[] = [];
 
     let modes = Object.create(null);
-    if (supportedLanguages['yacc']) {
-        modes['yacc'] = getYACCMode(yaccLanguageService);
-    }
-
-    if (supportedLanguages['lex']) {
-        modes['lex'] = getLEXMode(lexLanguageService);
+    if (supportedLanguages['syntax-cc']) {
+        modes['syntax-cc'] = getYACCMode(yaccLanguageService);
     }
 
     return {

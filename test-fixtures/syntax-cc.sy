@@ -1,0 +1,1318 @@
+%{
+// syntax-cc.sy — grammar for the Rust version of Syntax
+// (crate syntax-cc, binary stxcc).
+//
+// Translation of src/main/grammar/syntax.sy from the Java
+// version (github.com/jaimegarza/syntax) to Rust embedded
+// code, authored by Cloudette on Dec 29, 2026 for Jaime's
+// review. The grammar (tokens, productions, lexer modes) is
+// identical to syntax.sy; only the embedded code changed
+// language. Generate the parser with Java Syntax:
+//
+//     syntax -l rust -a s syntax-cc.sy
+//
+// Conventions (approved sample, Dec 29, 2026):
+//   - Parser state from SyntaxCodeParser + AbstractCodeParser
+//     lives in UserState, reached as self.user.<field>.
+//   - AbstractCodeParser methods are UserState methods,
+//     snake_case, bool returns kept. Their bodies below are
+//     STUBS (marked TODO) sufficient to compile and run the
+//     generated parser; porting the real bodies from
+//     AbstractCodeParser.java is syntax-cc work.
+//   - Java null -> Option<T>; LinkedList -> Vec (.add -> .push);
+//     NfaUtil statics -> crate::util::nfa_util free functions.
+//   - Model type names mirror the Java model
+//     (crate::model::parser::*, crate::model::graph::*).
+//   - %struct is the stack-element declaration (synonym of
+//     %union/%stack/%class via ReservedWord("struct", UNION)).
+//
+// Syntax is distributed under the Revised, or 3-clause BSD
+// license. Copyright (c) 1985, 2012, 2016, Jaime Garza.
+
+use crate::model::graph::symbol::CharacterClass;
+use crate::model::graph::{Construct, Dfa, DfaNode, Nfa, NfaNode};
+use crate::model::parser::{Associativity, Symbol, Terminal, Type};
+use crate::runtime::{Environment, RuntimeData};
+use crate::util::nfa_util;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LexerMode {
+    Normal,
+    Regex,
+    CharacterClass,
+}
+
+/// State for parsing a .sy grammar file. Merges the fields of
+/// Java's SyntaxCodeParser and AbstractCodeParser.
+pub struct UserState {
+    pub environment: Environment,
+    pub runtime_data: RuntimeData,
+
+    // Input source (Java: Environment.source stream +
+    // AbstractCodeParser.inputChars pushback stack)
+    pub source: Vec<char>,
+    pub source_pos: usize,
+    pub input_chars: Vec<char>,
+
+    // From SyntaxCodeParser
+    pub current_type_name: Option<String>,
+    pub current_character_class: Option<CharacterClass>,
+    pub lexer_mode: LexerMode,
+    pub current_nfa: Option<Nfa>,
+    pub current_terminal: Option<Terminal>,
+    pub current_dfa: Option<Dfa>,
+    pub current_regex: Option<String>,
+
+    // From AbstractCodeParser
+    pub b_action_done: bool,
+    pub current_rule_index: i32,
+    pub current_type: Option<Type>,
+    pub markers: i32,
+    pub is_curly_brace: bool,
+    pub is_equal: bool,
+    pub is_regex_slash: bool,
+    pub is_error: bool,
+    pub token_number: i32,
+    pub current_non_terminal_name: Option<String>,
+    pub must_close: bool,
+    pub final_actions: bool,
+    pub is_error_token: bool,
+    pub rule_associativity: Associativity,
+    pub rule_precedence: i32,
+    pub error_count: i32,
+}
+
+impl UserState {
+    pub fn new(environment: Environment, runtime_data: RuntimeData, source: &str) -> Self {
+        UserState {
+            environment,
+            runtime_data,
+            source: source.chars().collect(),
+            source_pos: 0,
+            input_chars: Vec::new(),
+            current_type_name: None,
+            current_character_class: None,
+            lexer_mode: LexerMode::Normal,
+            current_nfa: None,
+            current_terminal: None,
+            current_dfa: None,
+            current_regex: None,
+            b_action_done: false,
+            current_rule_index: 0,
+            current_type: None,
+            markers: 0,
+            is_curly_brace: false,
+            is_equal: false,
+            is_regex_slash: false,
+            is_error: false,
+            token_number: 0,
+            current_non_terminal_name: None,
+            must_close: false,
+            final_actions: false,
+            is_error_token: false,
+            rule_associativity: Associativity::None,
+            rule_precedence: 0,
+            error_count: 0,
+        }
+    }
+
+    // ---- AbstractCodeParser methods: STUB BODIES ----
+    // TODO(syntax-cc): port real bodies from
+    // AbstractCodeParser.java. Signatures mirror the Java.
+
+    pub fn declare_start(&mut self, _id: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn declare_one_type(&mut self, _type_name: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn declare_one_non_terminal(&mut self, _type_name: Option<&str>, _name: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn name_one_non_terminal(&mut self, _name: &str, _full_name: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn group_tokens(&mut self, _tokens: &[String], _group: &str, _display: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn declare_one_terminal(
+        &mut self,
+        id: &str,
+        _is_error_token: bool,
+        _associativity: Associativity,
+        _precedence: i32,
+        _symbol_type: Option<Type>,
+        _token_number: i32,
+        _full_name: Option<&str>,
+    ) -> Option<Terminal> {
+        Some(Terminal::new(id)) // TODO stub
+    }
+
+    pub fn declare_one_item(&mut self, _symbol: &str, _value: i32, _must_close: bool) -> bool {
+        true // TODO stub
+    }
+
+    pub fn compute_associativity_and_precedence(&mut self, _token: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn set_left_hand_of_last_rule(&mut self, _name: &str) -> bool {
+        true // TODO stub
+    }
+
+    pub fn rule_action(&mut self, _rule: usize, _items: usize, _non_terminal: Option<&str>) -> bool {
+        true // TODO stub
+    }
+
+    pub fn new_rule(&mut self) {
+        self.runtime_data.rules.push(Default::default()); // TODO stub
+    }
+
+    // NOTE: generate_declaration / generate_structure /
+    // generate_lexer_code / generate_regex_code / rule_action
+    // are Parser methods (footer), not UserState methods:
+    // in Java they consume embedded code from the input
+    // stream through the Lexer interface, which in Rust is
+    // the Parser's current_char.
+
+    // execute() post-parse phases: TODO stubs
+    pub fn review_declarations(&mut self) {}
+    pub fn compute_root_symbol(&mut self) {}
+    pub fn generate_top_recovery_table(&mut self) {}
+    pub fn finalize_symbols(&mut self) {}
+    pub fn finalize_rules(&mut self) {}
+    pub fn generate_token_definitions(&mut self) {}
+}
+%}
+
+%declare <state_number>
+%declare <value>
+%declare <must_close>
+%declare <id>
+%declare <c>
+%declare <cc>
+%declare <construct>
+%struct {
+    pub state_number: i32,
+    pub value: i32,
+    pub must_close: bool,
+    pub id: String,
+    pub c: char,
+    pub ids: Vec<String>,
+    pub symbol: Option<Symbol>,
+    pub cc: Option<CharacterClass>,
+    pub construct: Option<Construct>,
+}
+
+%lexer = {
+    return self.syntax_lexer_element();
+}
+
+%token            MARK             : "'%%'"
+%token            START            : "'%start'"
+%token  <id>      TOKEN            : "token"
+%token            TYPE             : "'%type'"
+%token            UNION            : "'%union'"
+%token  <id>      TYPENAME         : "type definition"
+%token            TERM             : "'%token'"
+%token            LEFT             : "'%left'"
+%token            RIGHT            : "'%right'"
+%token            BINARY           : "'%binary'"
+%token            ERRDEF           : "'%error'"
+%token  <value>   NUM              : "number"
+%token            PREC             : "'%prec'"
+%token            NAME             : "'%name'"
+%token            ERROR            : "error"
+%token            LEXER            : "%lexer"
+%token            DECLARE          : "%declare"
+%token            GROUP            : "%group"
+
+%token <c>        PIPE             : "'|'"
+%token <c>        STAR             : "'*'" 
+%token <c>        PLUS             : "'+'" 
+%token <c>        HUH              : "'?'" 
+%token <c>        ANY              : "'.'"
+%token <c>        CHAR             : "character"
+%token <cc>       CHARACTER_CLASS  : "a valid character class"
+
+%token            LEXCODE          : "lexical code"
+
+%token            ';'              : "semicolon"
+%right            ':'              : "colon"
+%right            '='              : "equals sign",
+                  '['              : "token mode marker",
+                  ']'              : "closing token mode marker"
+%token            ','              : "comma"
+%token            '|'              : "rule separator ('|')"
+%token            '('              : "opening parenthesis"
+%token            ')'              : "closing parenthesis"
+%token            '/'              : "regular expression marker ('/')"
+
+%type   <value>     Number;
+%type   <value>     Token;
+%type   <id>        TokenName;
+%type   <symbol>    TokenDef;
+
+%type   <construct> BasicElement;
+%type   <construct> Concatenation;
+%type   <construct> UnaryRegex;
+%type   <construct> RegExp;
+
+%type   <ids>       GroupTokens;
+%type   <id>        GroupToken;
+
+%name Declarations          : "declarations";
+%name Declaration           : "a declaration";
+%name Actions               : "code section";
+%name Token                 : "a token definition";
+%name Symbol                : "token, precedence declaration or '='";
+%name GrammarRule           : "parser rule definition";
+%name LexicAction           : "lexical token definition";
+%name Name                  : "a token:name pair";
+%name RegExp                : "regular expression";
+%name Concatenation         : "concatenation expression";
+%name UnaryRegex            : "unary regex expression";
+%name BasicElement          : "basic element";
+%name GroupTokens           : "group of tokens"
+%name GroupToken            : "token in a group"
+%name TokenName             : "name of the token"
+%name NonTerminals          : "group of non-terminal tokens"
+%name TokenNames            : "token names"
+%name Precedence            : "precedence definition"
+%name Definition            : "a definition"
+%name REquals               : "an equals sign (starting of a token action)"
+%name Equals                : "an equals sign (starting of a token action)"
+%name Type                  : "type definition"
+%name Tokens                : "token declarations"
+%name RStart                : "'/'"
+%name REnd                  : "'/'"
+%name Rules                 : "rule definitions"
+%name Rule                  : "rule definition"
+%name Descriptor            : "syntax grammar"  
+%name SectionMarker         : "end of declarations marker '%%'"
+%name Productions           : "productions"
+%name Number                : "number"
+
+%start Descriptor
+
+%error ';'
+
+%%
+Descriptor    :  Declarations SectionMarker Productions Actions
+              |  SectionMarker  Productions Actions
+              ;
+
+SectionMarker : MARK                         = self.generate_lexer_footer();
+              ;
+
+Actions       :                              = {
+                                                 self.generate_code_generator_footer();
+                                                 self.user.final_actions = false;
+                                               }
+              |  MARK                        = {
+                                                 self.generate_code_generator_footer();
+                                                 self.user.final_actions = true;
+                                               }
+              ;
+
+Declarations  :  Declarations Declaration
+              |  Declaration
+              ;
+
+Declaration   :  ';'
+              |  START TOKEN                 = if !self.user.declare_start(&$TOKEN.clone()) { return false; }
+              |  LEXCODE TOKEN
+              |  TYPE TYPENAME               = self.user.current_type_name = Some($TYPENAME.clone());
+                         NonTerminals        = self.user.current_type_name = None;
+              |  DECLARE TYPENAME            = self.user.declare_one_type(&$TYPENAME.clone());
+              |  NAME TokenNames
+              |  UNION                       = if !self.generate_structure() { return false; }
+              |  Precedence Definition       = self.user.current_type = None;
+              |  '{'                         = if !self.generate_declaration() { return false; }
+              |  LEXER Equals TOKEN
+              |  GROUP TOKEN ':' TOKEN
+                                GroupTokens  = if !self.user.group_tokens(&$GroupTokens.clone(), &$TOKEN[1].clone(), &$TOKEN[2].clone()) { return false; }
+              ;
+
+Precedence    :  TERM                        = {
+                                                 self.user.rule_associativity = Associativity::None;
+                                                 self.user.is_error_token = false;
+                                               }
+              |  LEFT                        = {
+                                                 self.user.rule_precedence += 1;
+                                                 self.user.rule_associativity = Associativity::Left;
+                                                 self.user.is_error_token = false;
+                                               }
+              |  RIGHT                       = {
+                                                 self.user.rule_precedence += 1;
+                                                 self.user.rule_associativity = Associativity::Right;
+                                                 self.user.is_error_token = false;
+                                               }
+              |  BINARY                      = {
+                                                 self.user.rule_precedence += 1;
+                                                 self.user.rule_associativity = Associativity::Binary;
+                                                 self.user.is_error_token = false;
+                                               }
+              |  ERRDEF                      = {
+                                                 self.user.rule_associativity = Associativity::None;
+                                                 self.user.is_error_token = true;
+                                               }
+              ;
+
+NonTerminals  :  NonTerminals ',' TOKEN      = {
+                                                 let t = self.user.current_type_name.clone();
+                                                 if !self.user.declare_one_non_terminal(t.as_deref(), &$TOKEN.clone()) { return false; }
+                                               }
+              |  TOKEN                       = {
+                                                 let t = self.user.current_type_name.clone();
+                                                 if !self.user.declare_one_non_terminal(t.as_deref(), &$TOKEN.clone()) { return false; }
+                                               }
+              ;
+
+TokenNames    :  TokenNames ',' Name
+              |  Name
+              ;
+
+Name          : TOKEN ':' TOKEN              = if !self.user.name_one_non_terminal(&$TOKEN[1].clone(), &$TOKEN[2].clone()) { return false; }
+              ;
+
+GroupTokens   : GroupTokens ',' GroupToken   = { let g = $GroupToken.clone(); $GroupTokens.push(g); }
+              | GroupToken                   = {
+                                                 $GroupTokens = Vec::new();
+                                                 let g = $GroupToken.clone(); $GroupTokens.push(g);
+                                               }
+              ;
+
+GroupToken    : TOKEN                        = {
+                                                 let prec = self.user.rule_precedence;
+                                                 if self.user.declare_one_terminal(&$TOKEN.clone(), false, Associativity::None, prec, None, -1, None).is_none() { return false; }
+                                                 $GroupToken = $TOKEN.clone();
+                                               }
+              ;
+
+Definition    :  Type Tokens
+              ;
+
+Type          :  TYPENAME                    = {
+                                                 let t = Type::new(&$1);
+                                                 if let Some(existing) = self.user.runtime_data.types.iter().find(|x| **x == t) {
+                                                     self.user.current_type = Some(existing.clone());
+                                                 } else {
+                                                     self.user.runtime_data.types.push(t.clone());
+                                                     self.user.current_type = Some(t);
+                                                 }
+                                               }
+              |                              = self.user.current_type = None;
+              ;
+
+Tokens        :  Tokens ',' Token
+              |  Token
+              ;
+
+Token         :  TokenDef LexicAction
+              ;
+
+TokenDef      : TOKEN Number TokenName       = {
+                                                 let mut number = -1;
+                                                 if $Number != -1 {
+                                                     number = $Number;
+                                                 } else if $<>1.value != -1 {
+                                                     number = $<>1.value;
+                                                 }
+                                                 let full_name = if $TokenName.is_empty() { None } else { Some($TokenName.clone()) };
+                                                 let (is_err, assoc, prec, ty) = (self.user.is_error_token, self.user.rule_associativity, self.user.rule_precedence, self.user.current_type.clone());
+                                                 self.user.current_terminal = self.user.declare_one_terminal(&$TOKEN.clone(), is_err, assoc, prec, ty, number, full_name.as_deref());
+                                                 if self.user.current_terminal.is_none() { return false; }
+                                                 $TokenDef = self.user.current_terminal.clone().map(Symbol::from);
+                                               }
+              ;
+
+Number        :  NUM
+              |                              = { $<>$ = StackElement { state_number: 0, value: -1, must_close: false, id: String::new(), c: '\0', ..Default::default() }; }
+              ;
+
+TokenName     : ':' TOKEN                    = $$ = $2.clone();
+              | %prec ':'                    = { $<>$ = StackElement { state_number: 0, value: 0, must_close: false, id: String::new(), c: '\0', ..Default::default() }; }
+              ;
+
+LexicAction   : Equals TOKEN                 = { $<>$ = StackElement::default(); }
+              | RStart RExp REnd %prec '='   = { let node = self.user.current_dfa.as_ref().map(|d| d.get_start().get_id()).unwrap_or(-1); let term = self.user.current_terminal.clone(); self.generate_default_regex_code(node, term.as_ref()); }
+              | RStart RExp REnd REquals TOKEN
+              | %prec '='                    = { $<>$ = StackElement { state_number: 0, value: -1, must_close: false, id: String::new(), c: '\0', ..Default::default() }; }
+              ;
+
+REquals       : '='                          = { let node = self.user.current_dfa.as_ref().map(|d| d.get_start().get_id()).unwrap_or(-1); let term = self.user.current_terminal.clone(); self.generate_regex_code("default", node, term.as_ref()); }
+              | '[' TOKEN ']' '='            = { let node = self.user.current_dfa.as_ref().map(|d| d.get_start().get_id()).unwrap_or(-1); let term = self.user.current_terminal.clone(); self.generate_regex_code(&$TOKEN.clone(), node, term.as_ref()); }
+              ;
+
+Equals        : '='                          = { let term = self.user.current_terminal.clone(); self.generate_lexer_code("default", term.as_ref()); }
+              | '[' TOKEN ']' '='            = { let term = self.user.current_terminal.clone(); self.generate_lexer_code(&$TOKEN.clone(), term.as_ref()); }
+              ;
+
+RStart        : '/' TOKEN                    = self.user.current_nfa = Some(Nfa::new());
+              ;
+
+REnd          : '/' TOKEN
+              ;
+
+RExp          : RegExp                       = {
+                                                 let dfa = nfa_util::finalize(self.user.current_nfa.as_mut().unwrap(), self.user.current_regex.as_deref(), $RegExp.clone());
+                                                 self.user.current_dfa = Some(dfa.clone());
+                                                 self.user.runtime_data.add_regular_expression(dfa);
+                                               }
+              ;
+
+RegExp        : RegExp PIPE Concatenation    = $$ = nfa_util::alternate(self.user.current_nfa.as_mut().unwrap(), $RegExp.clone(), $Concatenation.clone());
+              | Concatenation                = $$ = $Concatenation.clone();
+              ;
+
+Concatenation : Concatenation UnaryRegex     = $$ = nfa_util::concatenate(self.user.current_nfa.as_mut().unwrap(), $Concatenation.clone(), $UnaryRegex.clone());
+              | UnaryRegex                   = $$ = $UnaryRegex.clone();
+              ;
+
+UnaryRegex    : BasicElement STAR            = $$ = nfa_util::zero_or_many(self.user.current_nfa.as_mut().unwrap(), $BasicElement.clone());
+              | BasicElement PLUS            = $$ = nfa_util::one_or_many(self.user.current_nfa.as_mut().unwrap(), $BasicElement.clone());
+              | BasicElement HUH             = $$ = nfa_util::optional(self.user.current_nfa.as_mut().unwrap(), $BasicElement.clone());
+              | BasicElement                 = $$ = $BasicElement.clone();
+              ;
+
+BasicElement  : '(' RegExp ')'               = $$ = $RegExp.clone();
+              | CHAR                         = $$ = nfa_util::character(self.user.current_nfa.as_mut().unwrap(), $CHAR);
+              | '[' CHARACTER_CLASS ']'      = $$ = nfa_util::character_class(self.user.current_nfa.as_mut().unwrap(), $CHARACTER_CLASS.clone());
+              | ANY                          = $$ = nfa_util::any(self.user.current_nfa.as_mut().unwrap());
+              ;
+
+Productions   :  Productions TOKEN ':' Rules ';'  = if !self.user.set_left_hand_of_last_rule(&$2.clone()) { return false; }
+              |  TOKEN ':' Rules ';'              = if !self.user.set_left_hand_of_last_rule(&$1.clone()) { return false; }
+              ;
+
+Rules         :  Rules '|' GrammarRule       = {
+                                                 self.user.new_rule();
+                                                 self.user.b_action_done = false;
+                                               }
+              |  GrammarRule                 = {
+                                                 self.user.new_rule();
+                                                 self.user.current_rule_index = self.user.runtime_data.rules.len() as i32 - 1;
+                                                 self.user.b_action_done = false;
+                                               }
+              ;
+
+GrammarRule   :  Rule
+              |                              = {
+                                                 self.user.b_action_done = false;
+                                               }
+              ;
+
+Rule          :  Rule Symbol
+              |  Symbol
+              ;
+
+Symbol        :  TOKEN                       = {
+                                                 if !$TOKEN.is_empty() {
+                                                     if !self.user.declare_one_item(&$TOKEN.clone(), $<value>TOKEN, $<must_close>TOKEN) { return false; }
+                                                 }
+                                               }
+              |  PREC TOKEN                  = if !self.user.compute_associativity_and_precedence(&$TOKEN.clone()) { return false; }
+              |  '='                         = {
+                                                 let i = self.user.runtime_data.current_rule_items.as_ref().map(|v| v.len()).unwrap_or(0);
+                                                 let name = self.user.current_non_terminal_name.clone();
+                                                 if !self.rule_action(self.user.runtime_data.rules.len(), i, name.as_deref()) {
+                                                     return false;
+                                                 }
+                                                 self.user.b_action_done = true;
+                                               }
+             ;
+
+%%
+
+impl Parser {
+    /// Get next token, changing mode as needed.
+    /// Java: SyntaxCodeParser.parserElement. The generated
+    /// parser_element already did initialize/lexical_value
+    /// setup and delegates here via %lexer.
+    fn syntax_lexer_element(&mut self) -> i32 {
+        match self.user.lexer_mode {
+            LexerMode::Regex => {
+                let rc = self.get_regex_symbol();
+                if self.user.environment.is_debug() {
+                    println!("* RegexScanner: {}({}) {}", self.get_token_name(rc), rc,
+                        if rc == CHAR { format!("'{}'", self.lexical_value.c) } else { String::new() });
+                }
+                rc
+            }
+            LexerMode::CharacterClass => {
+                let rc = self.get_character_class_symbol();
+                self.lexical_value = StackElement {
+                    cc: self.user.current_character_class.clone(),
+                    id: self.user.runtime_data.current_string_value.clone(),
+                    ..Default::default()
+                };
+                if self.user.environment.is_debug() {
+                    println!("* CharacterClassScanner {}({}): {}", self.get_token_name(rc), rc,
+                        self.user.runtime_data.current_string_value);
+                }
+                rc
+            }
+            LexerMode::Normal => {
+                let rc = self.get_normal_symbol();
+                self.lexical_value = StackElement {
+                    state_number: -1,
+                    value: self.user.token_number,
+                    must_close: self.user.must_close,
+                    id: self.user.runtime_data.current_string_value.clone(),
+                    c: '\0',
+                    ..Default::default()
+                };
+                if self.user.environment.is_debug() {
+                    println!("* StdScanner: {}({})", self.get_token_name(rc), rc);
+                }
+                rc
+            }
+        }
+    }
+
+    /// Report an error. Java: parserError.
+    fn parser_error(&mut self, state: i32, _sym: i32, _stack_top: i32, message: &str) -> i32 {
+        if !message.is_empty() {
+            self.user.environment.error(-1, format!("Syntax error {} :'{}'.", state, message));
+        } else {
+            eprintln!("{}({:05}) : Unknown error on state {}",
+                self.user.environment.source_file,
+                self.user.runtime_data.line_number + 1, state);
+        }
+        self.user.is_error = true;
+        0 // with actions, it recovers weird (as in Java)
+    }
+
+    /// Get a symbol while in a character class.
+    pub fn get_character_class_symbol(&mut self) -> i32 {
+        loop {
+            if self.current_char == '\0' {
+                self.user.is_error = true;
+                let msg = format!("Statement \"{}\" not properly ended with ']'.",
+                    self.user.runtime_data.current_string_value);
+                self.user.environment.error(-1, msg);
+                return ERROR;
+            }
+            if self.current_char == ']' {
+                // do not advance string
+                self.user.lexer_mode = LexerMode::Regex;
+                return CHARACTER_CLASS;
+            }
+            let c1 = self.current_char;
+            self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+            self.get_next_character();
+            if self.current_char == '-' {
+                self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                self.get_next_character();
+                if self.current_char == ']' || self.current_char == '\0' {
+                    if let Some(cc) = self.user.current_character_class.as_mut() {
+                        cc.character(c1);
+                        cc.character('-');
+                    }
+                    self.user.runtime_data.current_string_value.push(c1);
+                    self.user.runtime_data.current_string_value.push('-');
+                } else {
+                    let c2 = self.current_char;
+                    self.user.runtime_data.current_string_value.push(c1);
+                    self.user.runtime_data.current_string_value.push('-');
+                    self.user.runtime_data.current_string_value.push(c2);
+                    if let Some(cc) = self.user.current_character_class.as_mut() {
+                        cc.range(c1, c2);
+                    }
+                    self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                    self.get_next_character();
+                }
+            } else {
+                if let Some(cc) = self.user.current_character_class.as_mut() {
+                    cc.character(c1);
+                }
+                self.user.runtime_data.current_string_value.push(c1);
+            }
+        }
+    }
+
+    /// Generated-parser hook. Java: getNextChar(init).
+    fn get_next_char(&mut self, _initialize: bool) -> char {
+        self.get_next_character()
+    }
+
+    /// Generated-parser hook. Java: AbstractCodeParser.ungetChar.
+    fn unget_char(&mut self, c: char) {
+        self.user.input_chars.push(c);
+        if c == '\n' {
+            self.user.runtime_data.line_number -= 1;
+        }
+    }
+
+    /// Java: AbstractCodeParser.getNextCharacter. Reads from
+    /// UserState.source (Java: Environment.source stream),
+    /// honoring the pushback stack first.
+    pub fn get_next_character(&mut self) -> char {
+        if let Some(c) = self.user.input_chars.pop() {
+            self.current_char = c;
+            if c == '\n' {
+                self.user.runtime_data.line_number += 1;
+                self.user.runtime_data.column_number = 0;
+            }
+            self.user.runtime_data.column_number += 1;
+            return c;
+        }
+        let c = if self.user.source_pos < self.user.source.len() {
+            let c = self.user.source[self.user.source_pos];
+            self.user.source_pos += 1;
+            c
+        } else {
+            '\0'
+        };
+        self.current_char = c;
+        if c == '\0' {
+            return '\0';
+        }
+        if c == '\n' {
+            self.user.runtime_data.line_number += 1;
+            self.user.runtime_data.column_number = 0;
+        }
+        if c as u32 == 26 {
+            return '\0'; // CTRL-Z, suspect code in Java too
+        }
+        self.user.runtime_data.column_number += 1;
+        c
+    }
+
+    // Escape decoding, from AbstractCodeParser.
+    fn decode_octal(&mut self) -> char {
+        let mut i_count = 3;
+        let mut c2: u32 = 0;
+        while i_count != 0 {
+            c2 *= 8;
+            if ('0'..='7').contains(&self.current_char) {
+                c2 += self.current_char as u32 - '0' as u32;
+                self.get_next_character();
+            } else if self.current_char == '\0' {
+                return char::from_u32(c2).unwrap_or('\0');
+            } else {
+                break;
+            }
+            i_count -= 1;
+        }
+        char::from_u32(c2).unwrap_or('\0')
+    }
+
+    fn decode_control_char(&mut self) -> char {
+        self.get_next_character();
+        if self.current_char == '\0' {
+            return '\0';
+        }
+        if ('a'..='z').contains(&self.current_char) {
+            let c2 = self.current_char;
+            self.get_next_character();
+            char::from_u32(c2 as u32 - ('a' as u32 - 1)).unwrap_or('\0')
+        } else if ('A'..='Z').contains(&self.current_char) {
+            let c2 = self.current_char;
+            self.get_next_character();
+            char::from_u32(c2 as u32 - ('A' as u32 - 1)).unwrap_or('\0')
+        } else {
+            char::from_u32('c' as u32 - 'a' as u32).unwrap_or('\0')
+        }
+    }
+
+    fn decode_hex(&mut self) -> char {
+        let mut i_count = 2;
+        let mut c2: u32 = 0;
+        self.get_next_character();
+        while i_count != 0 {
+            c2 *= 16;
+            if ('0'..='9').contains(&self.current_char) {
+                c2 += self.current_char as u32 - '0' as u32;
+            } else if ('a'..='f').contains(&self.current_char) {
+                c2 += 10 + (self.current_char as u32 - 'a' as u32);
+            } else if ('A'..='F').contains(&self.current_char) {
+                c2 += 10 + (self.current_char as u32 - 'A' as u32);
+            } else if self.current_char == '\0' {
+                return '\0';
+            } else {
+                return char::from_u32('x' as u32 - 'a' as u32).unwrap_or('\0');
+            }
+            i_count -= 1;
+        }
+        char::from_u32(c2).unwrap_or('\0')
+    }
+
+    fn decode_escape(&mut self) -> char {
+        match self.current_char {
+            '0'..='7' => self.decode_octal(),
+            'a' => { self.get_next_character(); char::from_u32(7).unwrap() }
+            'b' => { self.get_next_character(); '\u{8}' }
+            'c' => { self.get_next_character(); self.decode_control_char() }
+            'e' => { self.get_next_character(); '\\' }
+            'f' => { self.get_next_character(); '\u{c}' }
+            'n' => { self.get_next_character(); '\n' }
+            'r' => { self.get_next_character(); '\r' }
+            't' => { self.get_next_character(); '\t' }
+            'v' => { self.get_next_character(); char::from_u32(11).unwrap() }
+            'x' => { self.get_next_character(); self.decode_hex() }
+            _ => {
+                let c2 = self.current_char;
+                self.get_next_character();
+                c2
+            }
+        }
+    }
+
+    pub fn get_regex_symbol(&mut self) -> i32 {
+        self.lexical_value = StackElement::default();
+
+        if self.user.is_regex_slash {
+            self.user.is_regex_slash = false;
+            self.user.runtime_data.current_string_value = String::new();
+            return TOKEN;
+        }
+
+        let simple: Option<i32> = match self.current_char {
+            '|' => Some(PIPE),
+            '(' => Some('(' as i32),
+            ')' => Some(')' as i32),
+            '*' => Some(STAR),
+            '+' => Some(PLUS),
+            '?' => Some(HUH),
+            '.' => Some(ANY),
+            ']' => Some(']' as i32),
+            _ => None,
+        };
+        if let Some(rc) = simple {
+            self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+            self.get_next_character();
+            return rc;
+        }
+        if self.current_char == '/' {
+            self.user.lexer_mode = LexerMode::Normal;
+            self.user.is_regex_slash = true;
+            self.get_next_character();
+            return '/' as i32;
+        }
+        if self.current_char == '[' {
+            self.user.runtime_data.current_string_value = String::new();
+            self.user.current_character_class = Some(CharacterClass::new());
+            self.user.lexer_mode = LexerMode::CharacterClass;
+            self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+            self.get_next_character();
+            if self.current_char == '^' {
+                self.user.runtime_data.current_string_value.push('^');
+                if let Some(cc) = self.user.current_character_class.as_mut() { cc.negate(); }
+                self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                self.get_next_character();
+            }
+            if self.current_char == '-' {
+                self.user.runtime_data.current_string_value.push('-');
+                if let Some(cc) = self.user.current_character_class.as_mut() { cc.character('-'); }
+                self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                self.get_next_character();
+            } else if self.current_char == ']' {
+                self.user.runtime_data.current_string_value.push(']');
+                if let Some(cc) = self.user.current_character_class.as_mut() { cc.character(']'); }
+                self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                self.get_next_character();
+                if self.current_char == '-' {
+                    self.user.runtime_data.current_string_value.push('-');
+                    if let Some(cc) = self.user.current_character_class.as_mut() { cc.character('-'); }
+                    self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+                    self.get_next_character();
+                }
+            }
+            return '[' as i32;
+        }
+
+        if self.current_char == '\\' {
+            self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+            self.get_next_character();
+            let c2 = self.decode_escape();
+            if c2 == '\0' {
+                return 0;
+            }
+            // Java sets lexicalValue from currentChar here (the
+            // char after the escape), not c2; kept faithful.
+        }
+        self.lexical_value = StackElement {
+            state_number: -1,
+            value: self.user.token_number,
+            must_close: false,
+            id: String::new(),
+            c: self.current_char,
+            ..Default::default()
+        };
+        self.user.current_regex.get_or_insert_with(String::new).push(self.current_char);
+        self.get_next_character();
+        CHAR
+    }
+
+    pub fn get_normal_symbol(&mut self) -> i32 {
+        let s2 = self.user.runtime_data.current_string_value.clone();
+        self.user.runtime_data.current_string_value = String::new();
+
+        if self.user.markers >= 2 {
+            return 0;
+        }
+        if self.user.is_curly_brace {
+            self.user.is_curly_brace = false;
+            return ';' as i32;
+        }
+        if self.user.is_equal {
+            self.user.is_equal = false;
+            self.user.runtime_data.current_string_value = String::new();
+            return TOKEN;
+        }
+        if self.user.is_regex_slash {
+            self.user.is_regex_slash = false;
+            self.user.runtime_data.current_string_value = String::new();
+            return TOKEN;
+        }
+
+        loop {
+            while self.current_char.is_whitespace() {
+                self.get_next_character();
+            }
+            if self.current_char == '/' {
+                if self.get_next_character() == '*' {
+                    self.get_next_character();
+                    let mut end = false;
+                    while !end {
+                        while self.current_char == '*' {
+                            if self.get_next_character() == '/' {
+                                end = true;
+                            }
+                        }
+                        self.get_next_character();
+                    }
+                } else {
+                    self.unget_char(self.current_char);
+                    self.current_char = '/';
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        if self.current_char == '\0' {
+            return 0;
+        }
+
+        if self.current_char == '%' || self.current_char == '\\' {
+            self.get_next_character();
+            let rc: Option<i32> = match self.current_char {
+                '0' => Some(TERM),
+                '<' => Some(LEFT),
+                '2' => Some(BINARY),
+                '>' => Some(RIGHT),
+                '%' | '\\' => {
+                    self.user.markers += 1;
+                    Some(MARK)
+                }
+                '=' => Some(PREC),
+                '@' => Some(NAME),
+                '{' => {
+                    self.user.is_curly_brace = true;
+                    Some('{' as i32)
+                }
+                '!' => Some(ERRDEF),
+                _ => None,
+            };
+            if let Some(rc) = rc {
+                self.get_next_character();
+                return rc;
+            }
+            while self.current_char.is_alphanumeric() {
+                self.user.runtime_data.current_string_value.push(self.current_char);
+                self.get_next_character();
+            }
+            for rw in RESERVED_WORDS.iter() {
+                if self.user.runtime_data.current_string_value == rw.word {
+                    if rw.token == UNION {
+                        self.user.is_curly_brace = true;
+                    }
+                    return rw.token;
+                }
+            }
+            self.user.is_error = true;
+            let msg = format!("Reserved word '{}' is incorrect.",
+                self.user.runtime_data.current_string_value);
+            self.user.environment.error(-1, msg);
+            return ERROR;
+        }
+
+        match self.current_char {
+            ';' | ',' | '|' | '[' | ']' => {
+                let rc = self.current_char as i32;
+                self.get_next_character();
+                return rc;
+            }
+            ':' => {
+                self.user.current_non_terminal_name = Some(s2);
+                self.get_next_character();
+                return ':' as i32;
+            }
+            '=' => {
+                self.get_next_character();
+                self.user.is_equal = true;
+                return '=' as i32;
+            }
+            '{' => {
+                self.user.is_equal = true;
+                return '=' as i32;
+            }
+            _ => {}
+        }
+
+        if self.current_char == '<' {
+            self.get_next_character();
+            self.user.runtime_data.current_string_value = String::new();
+            while self.current_char != '\0' && self.current_char != '>' && self.current_char != '\n' {
+                self.user.runtime_data.current_string_value.push(self.current_char);
+                self.get_next_character();
+            }
+            if self.current_char != '>' {
+                self.user.is_error = true;
+                self.user.environment.error(-1, "Statement < .. > not ended.".to_string());
+                return ERROR;
+            }
+            self.get_next_character();
+            return TYPENAME;
+        }
+
+        if self.current_char == '/' {
+            self.user.lexer_mode = LexerMode::Regex;
+            self.user.is_regex_slash = true;
+            self.user.current_regex = Some(String::new());
+            self.get_next_character();
+            return '/' as i32;
+        }
+
+        if self.current_char.is_ascii_digit() {
+            self.user.runtime_data.current_string_value = String::new();
+            while self.current_char.is_ascii_digit() {
+                self.user.runtime_data.current_string_value.push(self.current_char);
+                self.get_next_character();
+            }
+            self.user.token_number =
+                self.user.runtime_data.current_string_value.parse().unwrap_or(-1);
+            return NUM;
+        }
+
+        self.user.must_close = false;
+        let c2 = if self.current_char == '\'' || self.current_char == '"' {
+            let q = self.current_char;
+            self.user.must_close = true;
+            self.get_next_character();
+            q
+        } else {
+            ':'
+        };
+
+        self.user.runtime_data.current_string_value = String::new();
+        loop {
+            self.user.runtime_data.current_string_value.push(self.current_char);
+            self.get_next_character();
+            if self.current_char == '\0' {
+                break;
+            }
+            if !self.user.must_close && "%\\;,:[]|={</ \r\t\n".contains(self.current_char) {
+                break;
+            }
+            if self.current_char == c2 {
+                break;
+            }
+        }
+
+        if self.user.must_close && self.current_char != c2 {
+            self.user.is_error = true;
+            self.user.environment.error(-1,
+                "Statement ' .. ' or \" .. \" not ended.".to_string());
+            return ERROR;
+        }
+        self.user.token_number = -1;
+        let value = self.user.runtime_data.current_string_value.clone();
+        let chars: Vec<char> = value.chars().collect();
+        match value.as_str() {
+            "\\a" => self.user.token_number = 7,
+            "\\b" => self.user.token_number = 8,
+            "\\n" => self.user.token_number = '\n' as i32,
+            "\\t" => self.user.token_number = '\t' as i32,
+            "\\f" => self.user.token_number = 12,
+            "\\r" => self.user.token_number = '\r' as i32,
+            _ if value.len() >= 2 && &value[..2] == "\\x" => {
+                let mut p = 2;
+                self.user.token_number = 0;
+                loop {
+                    if p >= chars.len() { break; }
+                    let ch = chars[p];
+                    if ch.is_ascii_digit() {
+                        self.user.token_number = self.user.token_number * 16 + ch as i32 - '0' as i32;
+                    } else if ('A'..='F').contains(&ch) {
+                        self.user.token_number = self.user.token_number * 16 + ch as i32 - 'A' as i32 + 10;
+                    } else if ('a'..='f').contains(&ch) {
+                        self.user.token_number = self.user.token_number * 16 + ch as i32 - 'a' as i32 + 10;
+                    } else {
+                        break;
+                    }
+                    p += 1;
+                }
+            }
+            _ if value.len() >= 2 && &value[..2] == "\\0" => {
+                let mut p = 2;
+                self.user.token_number = 0;
+                while p < chars.len() && ('0'..='7').contains(&chars[p]) {
+                    self.user.token_number = self.user.token_number * 8 + chars[p] as i32 - '0' as i32;
+                    p += 1;
+                }
+            }
+            _ => {}
+        }
+
+        if self.user.must_close {
+            self.get_next_character();
+            if chars.len() == 1 {
+                self.user.token_number = chars[0] as i32;
+            }
+        }
+
+        TOKEN
+    }
+
+    // ---- Embedded-code methods (Parser, not UserState) ----
+    // STUB BODIES: skip the embedded code in the input stream
+    // instead of emitting it. TODO(syntax-cc): port the real
+    // emission from AbstractCodeParser + LanguageSupport.
+
+    /// Skip a balanced { ... } block; current_char is at '{'
+    /// or just before it. Strings/chars/comments are skipped
+    /// roughly (enough for stub purposes).
+    fn skip_balanced_block(&mut self) -> bool {
+        while self.current_char.is_whitespace() {
+            self.get_next_character();
+        }
+        if self.current_char != '{' {
+            return true;
+        }
+        let mut depth = 0i32;
+        loop {
+            match self.current_char {
+                '\0' => return false,
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        self.get_next_character();
+                        return true;
+                    }
+                }
+                '"' | '\'' => {
+                    let q = self.current_char;
+                    loop {
+                        self.get_next_character();
+                        if self.current_char == '\\' {
+                            self.get_next_character();
+                        } else if self.current_char == q || self.current_char == '\0' {
+                            break;
+                        }
+                    }
+                }
+                '/' => {
+                    let next = self.get_next_character();
+                    if next == '/' {
+                        while self.current_char != '\n' && self.current_char != '\0' {
+                            self.get_next_character();
+                        }
+                        continue;
+                    } else if next == '*' {
+                        self.get_next_character();
+                        loop {
+                            if self.current_char == '*' && self.get_next_character() == '/' {
+                                break;
+                            }
+                            if self.current_char == '\0' {
+                                return false;
+                            }
+                            self.get_next_character();
+                        }
+                    } else {
+                        continue;
+                    }
+                }
+                _ => {}
+            }
+            self.get_next_character();
+        }
+    }
+
+    /// Skip an action: a { ... } block, or code up to the
+    /// terminating ';' (Java: copy until ';' or closing '}').
+    fn skip_action_code(&mut self, rule_code: bool) -> bool {
+        while self.current_char.is_whitespace() {
+            self.get_next_character();
+        }
+        let started_with_bracket = self.current_char == '{';
+        let mut depth = 0i32;
+        loop {
+            match self.current_char {
+                '\0' => return false,
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth <= 0 && (rule_code || started_with_bracket) {
+                        // Java generateRuleCode ends at the }
+                        // closing the brace level;
+                        // generateLexerCode only if the action
+                        // started with {.
+                        self.get_next_character();
+                        return true;
+                    }
+                }
+                ';' if depth == 0 => {
+                    self.get_next_character();
+                    return true;
+                }
+                '"' | '\'' => {
+                    let q = self.current_char;
+                    loop {
+                        self.get_next_character();
+                        if self.current_char == '\\' {
+                            self.get_next_character();
+                        } else if self.current_char == q || self.current_char == '\0' {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            self.get_next_character();
+        }
+    }
+
+    /// Java: generateDeclaration — copy %{ ... %} body.
+    /// Stub: skip to %} (or \}).
+    pub fn generate_declaration(&mut self) -> bool {
+        while self.current_char.is_whitespace() {
+            self.get_next_character();
+        }
+        loop {
+            if self.current_char == '\0' {
+                self.user.environment.error(-1,
+                    "End of file before '\\}' or '%}'.".to_string());
+                return false;
+            }
+            if self.current_char == '%' || self.current_char == '\\' {
+                if self.get_next_character() == '}' {
+                    self.get_next_character();
+                    return true;
+                }
+            } else {
+                self.get_next_character();
+            }
+        }
+    }
+
+    /// Java: generateStructure — %union/%struct body.
+    pub fn generate_structure(&mut self) -> bool {
+        while self.current_char.is_whitespace() {
+            self.get_next_character();
+        }
+        if self.current_char == '{' {
+            return self.skip_balanced_block();
+        }
+        // Pascal-style body: ends at a lone % (stub handling).
+        loop {
+            if self.current_char == '\0' {
+                return false;
+            }
+            if self.current_char == '%' {
+                self.get_next_character();
+                return true;
+            }
+            self.get_next_character();
+        }
+    }
+
+    pub fn generate_lexer_code(&mut self, _mode: &str, _token: Option<&Terminal>) -> bool {
+        self.skip_action_code(false)
+    }
+
+    pub fn generate_regex_code(&mut self, _mode: &str, _node: i32, _token: Option<&Terminal>) -> bool {
+        self.skip_action_code(false)
+    }
+
+    pub fn generate_default_regex_code(&mut self, _node: i32, _token: Option<&Terminal>) -> bool {
+        true // no embedded code follows (Java emits match+return)
+    }
+
+    pub fn rule_action(&mut self, _rule: usize, _items: usize, _name: Option<&str>) -> bool {
+        self.skip_action_code(true)
+    }
+
+    pub fn generate_lexer_footer(&mut self) {} // TODO stub
+    pub fn generate_code_generator_footer(&mut self) {} // TODO stub
+
+    /// Execute this phase. Java: SyntaxCodeParser.execute
+    /// (throws ParsingException; here Result).
+    pub fn execute(&mut self) -> Result<(), String> {
+        if self.user.environment.is_verbose() {
+            println!("Parse");
+        }
+        let debug = self.user.environment.is_debug();
+        self.set_verbose(debug);
+        self.user.runtime_data.line_number = 1;
+        DfaNode::reset();
+        NfaNode::reset();
+        self.user.markers = 0;
+        let mut terminal = Terminal::new("$");
+        terminal.set_count(0);
+        terminal.set_token(0);
+        self.user.runtime_data.terminals.push(terminal);
+        if self.parse() == 0 || self.user.is_error {
+            return Err("Parser returned errors. Please see messages from parser".to_string());
+        }
+        self.user.review_declarations();
+        self.user.compute_root_symbol();
+        self.user.generate_top_recovery_table();
+        self.user.finalize_symbols();
+        self.user.finalize_rules();
+        self.user.generate_token_definitions();
+        let errors = self.user.error_count;
+        self.user.runtime_data.set_number_of_errors(errors);
+        let final_actions = self.user.final_actions;
+        self.user.runtime_data.set_final_actions(final_actions);
+        Ok(())
+    }
+}
+
+pub struct ReservedWord {
+    pub word: &'static str,
+    pub token: i32,
+}
+
+pub const RESERVED_WORDS: &[ReservedWord] = &[
+    ReservedWord { word: "token", token: TERM },
+    ReservedWord { word: "term", token: TERM },
+    ReservedWord { word: "left", token: LEFT },
+    ReservedWord { word: "nonassoc", token: BINARY },
+    ReservedWord { word: "binary", token: BINARY },
+    ReservedWord { word: "right", token: RIGHT },
+    ReservedWord { word: "prec", token: PREC },
+    ReservedWord { word: "start", token: START },
+    ReservedWord { word: "type", token: TYPE },
+    ReservedWord { word: "symbol", token: TYPE },
+    ReservedWord { word: "declare", token: DECLARE },
+    ReservedWord { word: "union", token: UNION },
+    ReservedWord { word: "stack", token: UNION },
+    ReservedWord { word: "class", token: UNION },
+    ReservedWord { word: "struct", token: UNION },
+    ReservedWord { word: "name", token: NAME },
+    ReservedWord { word: "error", token: ERRDEF },
+    ReservedWord { word: "lexer", token: LEXER },
+    ReservedWord { word: "group", token: GROUP },
+];

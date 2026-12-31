@@ -1,0 +1,463 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "Syntax-CC",
+    "scopeName": "source.sy",
+    "patterns": [
+        {
+            "include": "#comment"
+        },
+        {
+            "include": "#prologue"
+        },
+        {
+            "include": "#section"
+        },
+        {
+            "include": "#error-decl"
+        },
+        {
+            "include": "#name-decl"
+        },
+        {
+            "include": "#lexer-block"
+        },
+        {
+            "include": "#struct-block"
+        },
+        {
+            "include": "#regex-token"
+        },
+        {
+            "include": "#directive"
+        },
+        {
+            "include": "#production"
+        },
+        {
+            "include": "#prec"
+        },
+        {
+            "include": "#action-block"
+        },
+        {
+            "include": "#action-eq"
+        },
+        {
+            "include": "#literal"
+        },
+        {
+            "include": "#string"
+        },
+        {
+            "include": "#type-tag"
+        },
+        {
+            "include": "#number"
+        },
+        {
+            "include": "#error-symbol"
+        },
+        {
+            "include": "#symbol"
+        },
+        {
+            "include": "#operator"
+        }
+    ],
+    "repository": {
+        "comment": {
+            "patterns": [
+                {
+                    "name": "comment.line.double-slash.sy",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.block.sy",
+                    "begin": "/\\*",
+                    "end": "\\*/"
+                }
+            ]
+        },
+        "prologue": {
+            "name": "entity.prologue.sy",
+            "begin": "^\\s*(%\\{)",
+            "end": "(%\\})",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.prologue.sy"
+                }
+            },
+            "endCaptures": {
+                "1": {
+                    "name": "keyword.control.prologue.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "source.rust"
+                }
+            ]
+        },
+        "section": {
+            "name": "markup.bold.section.sy",
+            "match": "^%%\\s*$"
+        },
+        "error-decl": {
+            "name": "entity.error-declaration.sy",
+            "begin": "^\\s*(%error)\\b",
+            "end": "(?=;|$)",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.error.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "name": "support.constant.error-token.sy",
+                    "match": "'(\\\\.|[^'\\\\])'"
+                },
+                {
+                    "name": "variable.other.error-token.sy",
+                    "match": "[A-Za-z_]\\w*"
+                },
+                {
+                    "include": "#comment"
+                }
+            ]
+        },
+        "name-decl": {
+            "name": "entity.name-declaration.sy",
+            "begin": "^\\s*(%name)\\b",
+            "end": "(?=;|(?=^\\s*%))",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.name.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "name": "string.quoted.double.error-name.sy",
+                    "begin": "\"",
+                    "end": "\"",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.sy",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.single.error-name.sy",
+                    "begin": "'",
+                    "end": "'",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.sy",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "entity.name.symbol.sy",
+                    "match": "[A-Za-z_]\\w*"
+                },
+                {
+                    "name": "keyword.operator.sy",
+                    "match": ":"
+                },
+                {
+                    "include": "#comment"
+                }
+            ]
+        },
+        "lexer-block": {
+            "name": "entity.lexer.sy",
+            "begin": "^\\s*(%lexer)\\s*(=)\\s*(\\{)",
+            "end": "(\\})",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.lexer.sy"
+                },
+                "2": {
+                    "name": "keyword.operator.sy"
+                },
+                "3": {
+                    "name": "punctuation.brace.open.sy"
+                }
+            },
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.brace.close.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#action-block"
+                },
+                {
+                    "include": "source.rust"
+                }
+            ]
+        },
+        "struct-block": {
+            "name": "entity.struct.sy",
+            "begin": "^\\s*(%(struct|union|class|stack))\\s*(\\{)",
+            "end": "(\\})",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.struct.sy"
+                },
+                "3": {
+                    "name": "punctuation.brace.open.sy"
+                }
+            },
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.brace.close.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#action-block"
+                },
+                {
+                    "include": "source.rust"
+                }
+            ]
+        },
+        "regex-token": {
+            "name": "entity.regex-token.sy",
+            "begin": "^\\s*(%(token|term))\\s+(<[^>]+>\\s+)?([A-Za-z_]\\w*)\\s*(/)",
+            "end": "(/)",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.directive.sy"
+                },
+                "3": {
+                    "name": "entity.name.token.sy"
+                },
+                "4": {
+                    "name": "punctuation.definition.regexp.begin.sy"
+                }
+            },
+            "endCaptures": {
+                "1": {
+                    "name": "punctuation.definition.regexp.end.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "name": "constant.character.escape.regexp.sy",
+                    "match": "\\\\."
+                },
+                {
+                    "name": "constant.other.character-class.regexp.sy",
+                    "begin": "\\[\\^?\\]",
+                    "end": "\\]",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.regexp.sy",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "constant.other.character-class.regexp.sy",
+                    "begin": "\\[",
+                    "end": "\\]",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.regexp.sy",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "keyword.operator.quantifier.regexp.sy",
+                    "match": "[*+?]|\\{\\d+(,\\d*)?\\}"
+                },
+                {
+                    "name": "keyword.operator.alternation.regexp.sy",
+                    "match": "\\|"
+                },
+                {
+                    "name": "punctuation.group.regexp.sy",
+                    "match": "[()]"
+                },
+                {
+                    "name": "constant.other.anchor.regexp.sy",
+                    "match": "[.^$]"
+                },
+                {
+                    "name": "string.regexp.sy",
+                    "match": "[^/\\\\\\[\\]*+?|().^$]+"
+                }
+            ]
+        },
+        "directive": {
+            "name": "entity.directive.sy",
+            "begin": "^\\s*(%(token|term|left|right|nonassoc|binary|prec|start|type|symbol|declare|group|name|error|lexer)|%<|%>)\\b",
+            "end": "(?=;|(?=^\\s*%[A-Za-z<>{])|(?=^%%))",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.directive.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#comment"
+                },
+                {
+                    "include": "#action-block"
+                },
+                {
+                    "include": "#action-eq"
+                },
+                {
+                    "include": "#display-name"
+                },
+                {
+                    "include": "#literal"
+                },
+                {
+                    "include": "#string"
+                },
+                {
+                    "include": "#type-tag"
+                },
+                {
+                    "include": "#number"
+                },
+                {
+                    "name": "entity.name.token.sy",
+                    "match": "\\b[A-Z][A-Z0-9_]*\\b"
+                },
+                {
+                    "name": "variable.other.symbol.sy",
+                    "match": "[A-Za-z_]\\w*"
+                },
+                {
+                    "name": "keyword.operator.sy",
+                    "match": "[:,=]"
+                }
+            ]
+        },
+        "display-name": {
+            "name": "string.quoted.double.error-name.sy",
+            "begin": "(?<=:)\\s*\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.sy",
+                    "match": "\\\\."
+                }
+            ]
+        },
+        "production": {
+            "match": "^([A-Za-z_]\\w*)\\s*(:)",
+            "captures": {
+                "1": {
+                    "name": "entity.name.function.production.sy"
+                },
+                "2": {
+                    "name": "keyword.operator.sy"
+                }
+            }
+        },
+        "prec": {
+            "match": "(%prec)\\s+([A-Za-z_]\\w*|'(\\\\.|[^'\\\\])')",
+            "captures": {
+                "1": {
+                    "name": "keyword.control.prec.sy"
+                },
+                "2": {
+                    "name": "support.constant.precedence.sy"
+                }
+            }
+        },
+        "action-block": {
+            "name": "entity.action.sy",
+            "begin": "\\{",
+            "end": "\\}",
+            "beginCaptures": {
+                "0": {
+                    "name": "punctuation.brace.open.sy"
+                }
+            },
+            "endCaptures": {
+                "0": {
+                    "name": "punctuation.brace.close.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#action-block"
+                },
+                {
+                    "include": "source.rust"
+                }
+            ]
+        },
+        "action-eq": {
+            "name": "entity.action.sy",
+            "begin": "(=)(?!=)",
+            "end": "(?=;)",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.operator.action.sy"
+                }
+            },
+            "patterns": [
+                {
+                    "include": "#action-block"
+                },
+                {
+                    "include": "source.rust"
+                }
+            ]
+        },
+        "literal": {
+            "name": "string.quoted.single.literal-terminal.sy",
+            "match": "'(\\\\.|[^'\\\\])+'"
+        },
+        "string": {
+            "name": "string.quoted.double.sy",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.sy",
+                    "match": "\\\\."
+                }
+            ]
+        },
+        "type-tag": {
+            "name": "support.type.tag.sy",
+            "match": "<[A-Za-z_]\\w*>"
+        },
+        "number": {
+            "name": "constant.numeric.sy",
+            "match": "\\b\\d+\\b"
+        },
+        "error-symbol": {
+            "name": "support.constant.error.sy",
+            "match": "\\berror\\b"
+        },
+        "symbol": {
+            "patterns": [
+                {
+                    "name": "entity.name.token.sy",
+                    "match": "\\b[A-Z][A-Z0-9_]*\\b"
+                },
+                {
+                    "name": "variable.other.symbol.sy",
+                    "match": "[A-Za-z_]\\w*"
+                }
+            ]
+        },
+        "operator": {
+            "name": "keyword.operator.sy",
+            "match": "[|:;,]"
+        }
+    }
+}

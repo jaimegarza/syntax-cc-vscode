@@ -1,8 +1,5 @@
-.vscode/
-.gitignore/
-.git/
-**/*.ts
-**/tsconfig.json
-**/tslint.json
-examples/
-images
+node_modules
+out
+.vscode-test
+*.vsix
+test-fixtures

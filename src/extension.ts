@@ -2,13 +2,15 @@ import * as vscode from 'vscode';
 import { newSemanticTokenProvider } from './modes/semanticProvider';
 import { getLanguageModes } from './modes/languageModes';
 import { runSafe } from './runner';
-const pendingValidationRequests: { [uri: string]: NodeJS.Timer } = {};
+const pendingValidationRequests: { [uri: string]: ReturnType<typeof setTimeout> } = {};
 const validationDelayMs = 500;
 
-const languageModes = getLanguageModes({ yacc: true, lex: true })
+const languageModes = getLanguageModes({ 'syntax-cc': true })
 const semanticProvider = newSemanticTokenProvider(languageModes)
 
-const selector: vscode.DocumentSelector = [{ scheme: 'file', language: 'yacc' }, { scheme: 'file', language: 'lex' }]
+const selector: vscode.DocumentSelector = [{ scheme: 'file', language: 'syntax-cc' }]
+const experimental = () => vscode.workspace.getConfiguration('syntax-cc').get<boolean>('experimental.enabled', false);
+const validationEnabled = () => vscode.workspace.getConfiguration('syntax-cc').get<boolean>('validation.enabled', false);
 const diagnostics = vscode.languages.createDiagnosticCollection();
 
 let configurationChanged = false;
@@ -29,7 +31,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}, '%', '<', '{'));
 
-	context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerHoverProvider(selector, {
 		async provideHover(document, position, token): Promise<vscode.Hover | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -41,7 +43,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	context.subscriptions.push(vscode.languages.registerTypeDefinitionProvider(selector, {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerTypeDefinitionProvider(selector, {
 		async provideTypeDefinition(document, position, token): Promise<vscode.Location | vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -53,7 +55,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	context.subscriptions.push(vscode.languages.registerDefinitionProvider(selector, {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerDefinitionProvider(selector, {
 		async provideDefinition(document, position, token): Promise<vscode.Location | vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -65,7 +67,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	context.subscriptions.push(vscode.languages.registerRenameProvider(selector, {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerRenameProvider(selector, {
 		async provideRenameEdits(document, position, newName, token): Promise<vscode.WorkspaceEdit | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -77,7 +79,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	context.subscriptions.push(vscode.languages.registerReferenceProvider(selector, {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerReferenceProvider(selector, {
 		async provideReferences(document, position, context, token): Promise<vscode.Location[] | null> {
 			return runSafe(() => {
 				const mode = languageModes.getMode(document.languageId);
@@ -89,7 +91,7 @@ export function activate(context: vscode.ExtensionContext) {
 		}
 	}));
 
-	context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider('yacc', {
+	if (experimental()) context.subscriptions.push(vscode.languages.registerDocumentSemanticTokensProvider('syntax-cc', {
 		async provideDocumentSemanticTokens(document, token): Promise<vscode.SemanticTokens | null> {
 			return runSafe(() => {
 				return semanticProvider.getSemanticTokens(document);
@@ -120,7 +122,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 	// Configuration is changed, trigger validation
 	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-		configurationChanged = event.affectsConfiguration('yash.YYTYPE');
+		configurationChanged = event.affectsConfiguration('syntax-cc');
 	}));
 
 	if (vscode.window.activeTextEditor) {
@@ -145,6 +147,7 @@ function triggerValidation(textDocument: vscode.TextDocument): void {
 }
 
 async function validateTextDocument(document: vscode.TextDocument, force?: boolean) {
+	if (!validationEnabled()) { diagnostics.set(document.uri, []); return null; }
 	const mode = languageModes.getMode(document.languageId);
 	if (!mode || !mode.doValidation) {
 		return null;

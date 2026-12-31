@@ -1,0 +1,54 @@
+// Fixture exercising Jaime's three requested areas, grounded in real grammars:
+//  %error ';'            -- syntax.sy:250 / syntax-cc.sy:303
+//  %error k;             -- src/test/resources/tokens.sy:14
+//  %name Expr : "..."    -- tokens.sy:18 (name shown in error messages)
+//  %token A /(a|b)c/ { } -- src/test/resources/java-regexp-tokenizer.sy
+//  %lexer = { ... }      -- syntax-cc.sy:212
+%{
+    // prologue, embedded Rust
+%}
+
+%struct {
+    pub value: i32,
+    pub id: String,
+}
+
+%lexer = {
+    return self.syntax_lexer_element();
+}
+
+%token            MARK   : "'%%'"
+%token  <id>      TOKEN  : "token"
+%token            ';'    : "semicolon"
+%left             '+'    : "plus"
+                , '-'    : '"minus"'
+
+%token IDENT /_?[A-Za-z][A-Za-z0-9-]*/ {
+    return $t;
+}
+%token NUMBER /.?x+y*(a|b)*/ {
+    let _matched = $r;
+    $+;
+    return $t;
+}
+%token CLASS /[]-]/ {
+    return $t;
+}
+
+%error ';'
+%error k;
+
+%name Expr : "an expression";
+%name Term : "a term";
+
+%start Expr
+
+%%
+Expr : Expr '+' Term   = { $$ = $Expr; }
+     | Term            = self.finish(&$Term);
+     | error ';'       = { self.recover(); }
+     ;
+Term : IDENT           = { $$ = $IDENT[1]; }
+     | NUMBER %prec '+'
+     ;
+%%

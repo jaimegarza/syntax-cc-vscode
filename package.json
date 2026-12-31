@@ -1,65 +1,38 @@
 {
-    "name": "yash",
-    "displayName": "Yash",
-    "description": "Yet another syntax highlighter for lex/yacc & flex/bison.",
-    "version": "0.3.1",
+    "name": "syntax-cc",
+    "displayName": "Syntax-CC Grammar Support",
+    "description": "Syntax coloring, snippets and directive completion for Syntax / syntax-cc (.sy) grammars, with embedded Rust.",
+    "version": "0.1.0",
     "engines": {
-        "vscode": "^1.44.0"
+        "vscode": "^1.85.0"
     },
     "license": "MIT",
-    "publisher": "daohong-emilio",
+    "publisher": "jaimegarza",
     "icon": "assets/logo.png",
     "repository": {
         "type": "git",
-        "url": "https://github.com/babyraging/yash.git"
+        "url": "https://github.com/jaimegarza/syntax-cc-vscode.git"
     },
     "categories": [
         "Programming Languages"
     ],
     "activationEvents": [
-        "onLanguage:yacc",
-        "onLanguage:lex"
+        "onLanguage:syntax-cc"
     ],
     "main": "./out/extension.js",
     "contributes": {
         "languages": [
             {
-                "id": "lex",
+                "id": "syntax-cc",
                 "aliases": [
-                    "Lex",
-                    "lex",
-                    "Flex",
-                    "flex"
+                    "Syntax",
+                    "syntax-cc",
+                    "SY"
                 ],
                 "extensions": [
-                    ".l",
-                    ".ll",
-                    ".l++",
-                    ".lxx",
-                    ".lpp",
-                    ".fl",
-                    ".lex",
-                    ".flex"
+                    ".sy"
                 ],
-                "configuration": "./lex-configuration.json"
-            },
-            {
-                "id": "yacc",
-                "aliases": [
-                    "Yacc",
-                    "yacc",
-                    "Bison",
-                    "bison"
-                ],
-                "extensions": [
-                    ".y",
-                    ".yy",
-                    ".y++",
-                    ".yxx",
-                    ".ypp",
-                    ".yacc"
-                ],
-                "configuration": "./yacc-configuration.json"
+                "configuration": "./syntax-cc-configuration.json"
             }
         ],
         "grammars": [
@@ -67,34 +40,40 @@
                 "path": "./syntaxes/dollars.injection.json",
                 "scopeName": "dollars.injection",
                 "injectTo": [
-                    "source.y"
+                    "source.sy"
                 ]
             },
             {
-                "language": "lex",
-                "scopeName": "source.l",
-                "path": "./syntaxes/lex.tmLanguage.json",
+                "language": "syntax-cc",
+                "scopeName": "source.sy",
+                "path": "./syntaxes/syntax-cc.tmLanguage.json",
                 "embeddedLanguages": {
-                    "entity.block.lex": "cpp"
-                }
-            },
-            {
-                "language": "yacc",
-                "scopeName": "source.y",
-                "path": "./syntaxes/yacc.tmLanguage.json",
-                "embeddedLanguages": {
-                    "entity.prologue.yacc": "cpp",
-                    "entity.action.yacc": "cpp"
+                    "entity.prologue.sy": "rust",
+                    "entity.action.sy": "rust",
+                    "entity.lexer.sy": "rust",
+                    "entity.struct.sy": "rust",
+                    "entity.epilogue.sy": "rust"
                 }
             }
         ],
+        "snippets": [
+            {
+                "language": "syntax-cc",
+                "path": "./snippets/syntax-cc.json"
+            }
+        ],
         "configuration": {
-            "title": "YASH",
+            "title": "Syntax-CC",
             "properties": {
-                "yash.YYTYPE": {
-                    "type": "string",
-                    "default": "",
-                    "markdownDescription": "Set the default YYSTYPE. For example `void*`. Setting this field will disable error message on implicitly typed non-terminal symbols."
+                "syntax-cc.validation.enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "markdownDescription": "Enable yash-derived validation diagnostics. Off by default: the parser is not yet adapted to .sy shapes (literal terminals, regex tokens, %lexer code) and would false-positive. Step 3 work."
+                },
+                "syntax-cc.experimental.enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "markdownDescription": "Enable yash-derived hover/definition/references/rename/semantic tokens. Off by default pending Step 3 parser adaptation to .sy."
                 }
             }
         }
@@ -102,13 +81,13 @@
     "scripts": {
         "vscode:prepublish": "npm run compile",
         "compile": "tsc -p ./",
-        "lint": "tslint -p ./",
-        "watch": "tsc -watch -p ./"
+        "watch": "tsc -watch -p ./",
+        "package": "vsce package"
     },
     "devDependencies": {
-        "@types/node": "^12.12.0",
-        "@types/vscode": "^1.44.0",
-        "tslint": "^5.19.0",
-        "typescript": "^3.8.3"
+        "@types/node": "^20.0.0",
+        "@types/vscode": "^1.85.0",
+        "@vscode/vsce": "^3.0.0",
+        "typescript": "^5.0.0"
     }
 }

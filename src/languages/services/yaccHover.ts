@@ -27,7 +27,7 @@ export function doYACCHover(document: TextDocument, position: Position, yaccDocu
 
     var message: MarkdownString | undefined = undefined;
     if ((symbol = yaccDocument.symbols[word])) {
-        const config = workspace.getConfiguration('yash');
+        const config = workspace.getConfiguration('syntax-cc');
         const yyType = config.get('YYTYPE', '');
         const guess = yyType !== '' ? yyType : '?';
         message = createMarkedCodeString(`%type <${symbol.type ? symbol.type : guess}> ${symbol.name}`, 'yacc');
